@@ -77,7 +77,7 @@ services:
     image: ollama/ollama:latest
     container_name: ollama
     ports:
-      - "11434:11434"
+      - "${OLLAMA_HOST_PORT:-11435}:11434"
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
@@ -90,7 +90,6 @@ services:
     #           count: all
     #           capabilities: [gpu]
 
-  # One-shot helper that pulls the embedding model into the shared volume.
   ollama-init:
     image: ollama/ollama:latest
     container_name: ollama-init
