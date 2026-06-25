@@ -1,0 +1,108 @@
+services:
+  api:
+    build: .
+    container_name: contentindexer-api
+    ports:
+      - "8000:8000"
+    environment:
+      MEILI_HOST: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-masterKey}
+      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
+      CELERY_RESULT_BACKEND: rpc://
+      QUEUE_NAME: ${QUEUE_NAME:-content.index}
+      EMBEDDING_URL: http://ollama:11434
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-batiai/qwen3-embedding:0.6b}
+    depends_on:
+      - meilisearch
+      - rabbitmq
+      - ollama
+    restart: unless-stopped
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    container_name: meilisearch
+    ports:
+      - "7700:7700"
+    environment:
+      MEILI_ENV: development
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-masterKey}
+    volumes:
+      - meilisearch_data:/meili_data
+    restart: unless-stopped
+
+  worker:
+    build: .
+    container_name: contentindexer-worker
+    command: celery -A worker.app worker --loglevel=info
+    environment:
+      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
+      CELERY_RESULT_BACKEND: rpc://
+      QUEUE_NAME: ${QUEUE_NAME:-content.index}
+      EMBEDDING_URL: http://ollama:11434
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-batiai/qwen3-embedding:0.6b}
+    depends_on:
+      - rabbitmq
+      - ollama
+    restart: unless-stopped
+
+  flower:
+    build: .
+    container_name: contentindexer-flower
+    command: celery -A worker.app flower --port=5555
+    ports:
+      - "5555:5555"
+    environment:
+      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
+      CELERY_RESULT_BACKEND: rpc://
+      QUEUE_NAME: ${QUEUE_NAME:-content.index}
+    depends_on:
+      - rabbitmq
+      - worker
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-guest}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    # Uncomment to use an NVIDIA GPU (requires nvidia-container-toolkit):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # One-shot helper that pulls the embedding model into the shared volume.
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: ollama-init
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull ${EMBEDDING_MODEL:-batiai/qwen3-embedding:0.6b}"]
+    restart: "no"
+
+volumes:
+  meilisearch_data:
+  rabbitmq_data:
+  ollama_data:
