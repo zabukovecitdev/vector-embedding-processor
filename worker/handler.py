@@ -1,10 +1,12 @@
 import json
 
-from infrastructure.http_client import ModelHttpClient
+from infrastructure.http_client import OllamaEmbedderHttpClient
 from worker.message import Message
+
+_client = OllamaEmbedderHttpClient()
 
 
 def process(message: Message) -> None:
-    embeddings = ModelHttpClient.get_embeddings(json.dumps(message.body))
-    data = json.loads(embeddings)
-    print(data["embeddings"])
+    embeddings = _client.get_embeddings(json.dumps(message.body))
+
+    print(embeddings)
