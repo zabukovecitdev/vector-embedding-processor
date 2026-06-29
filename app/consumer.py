@@ -28,8 +28,6 @@ def process(body: bytes, *, embedder: Embedder = _embedder, store: Store = _stor
     data = json.loads(body)
     message = Message.model_validate(data)
     embedding = embedder.embed(message.content)
-    logger.info(embedding)
-
     store.add_document(message.id, message.content, embedding)
 
 
