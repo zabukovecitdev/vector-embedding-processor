@@ -9,9 +9,6 @@ __pycache__/
 .venv/
 venv/
 
-# Celery
-celerybeat-schedule*
-
 # IDE
 .idea/
 .vscode/

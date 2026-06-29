@@ -1,25 +1,6 @@
 services:
-  api:
-    build: .
-    container_name: contentindexer-api
-    ports:
-      - "8000:8000"
-    environment:
-      MEILI_HOST: http://meilisearch:7700
-      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-masterKey}
-      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
-      CELERY_RESULT_BACKEND: rpc://
-      QUEUE_NAME: ${QUEUE_NAME:-content.index}
-      EMBEDDING_URL: http://ollama:11434
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-batiai/qwen3-embedding:0.6b}
-    depends_on:
-      - meilisearch
-      - rabbitmq
-      - ollama
-    restart: unless-stopped
-
   meilisearch:
-    image: getmeili/meilisearch:v1.12
+    image: getmeili/meilisearch:v1.18
     container_name: meilisearch
     ports:
       - "7700:7700"
@@ -33,12 +14,11 @@ services:
   worker:
     build: .
     container_name: contentindexer-worker
-    command: celery -A worker.app worker --loglevel=info
+    command: python -m app.consumer
     environment:
       MEILI_HOST: http://meilisearch:7700
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-masterKey}
-      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
-      CELERY_RESULT_BACKEND: rpc://
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
       QUEUE_NAME: ${QUEUE_NAME:-content.index}
       EMBEDDING_URL: http://ollama:11434
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-batiai/qwen3-embedding:0.6b}
@@ -46,21 +26,6 @@ services:
       - meilisearch
       - rabbitmq
       - ollama
-    restart: unless-stopped
-
-  flower:
-    build: .
-    container_name: contentindexer-flower
-    command: celery -A worker.app flower --port=5555
-    ports:
-      - "5555:5555"
-    environment:
-      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
-      CELERY_RESULT_BACKEND: rpc://
-      QUEUE_NAME: ${QUEUE_NAME:-content.index}
-    depends_on:
-      - rabbitmq
-      - worker
     restart: unless-stopped
 
   rabbitmq:
