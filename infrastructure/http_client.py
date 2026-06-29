@@ -2,14 +2,23 @@ import http.client
 import json
 import os
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 
 @dataclass(frozen=True)
 class ModelConfig:
-    model: str = "batiai/qwen3-embedding:0.6b"
-    host: str = os.getenv("EMBEDDING_MODEL_URL", "localhost")
-    port: int = int(os.getenv("EMBEDDING_MODEL_PORT", "11435"))
+    model: str = os.getenv("EMBEDDING_MODEL", "batiai/qwen3-embedding:0.6b")
+    url: str = os.getenv("EMBEDDING_URL", "http://localhost:11435")
     timeout: float = float(os.getenv("EMBEDDING_MODEL_TIMEOUT", "30"))
+
+    @property
+    def host(self) -> str:
+        return urlparse(self.url).hostname or "localhost"
+
+    @property
+    def port(self) -> int:
+        parsed = urlparse(self.url)
+        return parsed.port or (443 if parsed.scheme == "https" else 11434)
 
 
 class EmbeddingError(RuntimeError):

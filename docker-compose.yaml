@@ -35,12 +35,15 @@ services:
     container_name: contentindexer-worker
     command: celery -A worker.app worker --loglevel=info
     environment:
+      MEILI_HOST: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-masterKey}
       CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
       CELERY_RESULT_BACKEND: rpc://
       QUEUE_NAME: ${QUEUE_NAME:-content.index}
       EMBEDDING_URL: http://ollama:11434
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-batiai/qwen3-embedding:0.6b}
     depends_on:
+      - meilisearch
       - rabbitmq
       - ollama
     restart: unless-stopped
